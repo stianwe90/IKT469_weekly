@@ -1,0 +1,484 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{IKT469 Assignment Reports}
+\lhead{Deep Learning}
+\cfoot{\thepage}
+
+\title{\textbf{IKT469 Deep Learning} \\ Assignment Reports 1--5 \& 9}
+\author{Portfolio Submission}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\newpage
+
+\section{Assignment 1: Depth, Architecture, and Loss Functions}
+
+\subsection{Objective}
+This assignment systematically studied the interaction between network architecture and loss functions, experimenting with shallow vs deep networks, convolutional networks, and residual connections to understand how different configurations affect optimization, robustness, and generalization.
+
+\subsection{Dataset \& Methodology}
+\begin{itemize}[noitemsep]
+    \item \textbf{Dataset}: Breast Cancer Wisconsin (binary classification) for Parts A \& B; CIFAR-10 for Part C
+    \item \textbf{Data split}: Training, validation, and test sets with standard scaling/normalization
+    \item \textbf{Framework}: PyTorch
+\end{itemize}
+
+\subsection{Part A: Shallow vs Deep Networks}
+\textbf{Dataset}: Breast Cancer Wisconsin (287 train, 142 val, 142 test samples; 30 features)
+
+We implemented and compared:
+\begin{itemize}[noitemsep]
+    \item \textbf{Shallow MLP}: 1 hidden layer (32 neurons) = 1,025 parameters
+    \item \textbf{Deep MLP}: 8 hidden layers (all 32 neurons) = 1,009 parameters (matched budget)
+\end{itemize}
+
+Both networks trained with BCE and Huber loss functions.
+
+\textbf{Results}:
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+Model & Loss & Val Acc & Val Loss & Convergence \\
+\midrule
+Shallow & BCE & 98.2\% & 0.0481 & Stable \\
+Shallow & Huber & 76.3\% & 0.0179 & Smooth \\
+Deep & BCE & 98.2\% & 0.0841 & Overfitting \\
+Deep & Huber & 79.8\% & 0.0085 & Volatile \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Key Findings}:
+\begin{itemize}[noitemsep]
+    \item \textbf{Shallow + BCE achieved best generalization} at 98.2\% accuracy
+    \item Deep network showed overfitting: training loss 0.0095 vs validation 0.0841
+    \item Huber loss destabilized accuracy despite lower loss values
+    \item For tabular data with matched parameters, shallow outperformed deep
+\end{itemize}
+
+\subsection{Part B: Loss Function Experiments}
+Evaluated 5 loss functions on shallow MLP (Breast Cancer dataset):
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Loss Function & Val Acc & Val Loss & Initial Loss \\
+\midrule
+BCE & \textbf{98.2\%} & 0.0481 & 0.6106 \\
+MSE & 77.2\% & 0.0360 & 0.5391 \\
+MAE & 78.1\% & 0.1126 & 0.6288 \\
+Huber & 76.3\% & 0.0179 & 0.2683 \\
+Quantile ($\tau=0.5$) & 78.1\% & 0.0563 & 0.3144 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Key Findings}:
+\begin{itemize}[noitemsep]
+    \item BCE best for binary classification (98.2\%), most stable convergence
+    \item MSE \& MAE less suitable (designed for regression): 77-78\% accuracy
+    \item Huber paradox: very low final loss (0.0179) but only 76.3\% accuracy
+    \item Quantile loss equivalent to MAE at $\tau=0.5$
+    \item \textbf{Loss choice fundamentally impacts generalization}
+\end{itemize}
+
+\subsection{Part C: Convolutional Networks and Residual Connections}
+\textbf{Dataset}: CIFAR-10 (40K train, 10K val, 10K test; 3×32×32 normalized images)
+
+Implemented three CNN architectures:
+\begin{enumerate}[noitemsep]
+    \item \textbf{ShallowCNN}: 2-3 conv layers (3→16→32 channels), 268,650 params
+    \item \textbf{DeepPlainCNN}: 10 conv layers (no skip connections), 352,282 params
+    \item \textbf{ResidualCNN}: Same depth as DeepPlainCNN with residual connections
+\end{enumerate}
+
+\textbf{Methodology}: Train all 3 models with different loss functions; track convergence, overfitting, and effects of depth and residual connections.
+
+\textbf{Key Findings}:
+\begin{itemize}[noitemsep]
+    \item Residual connections critical for training very deep networks
+    \item Skip connections mitigate vanishing gradients
+    \item Shallow networks generalize better on tabular data; depth helps on images
+    \item Convolutional layers essential for spatial feature extraction
+    \item Architecture choice matters more than raw parameter count
+\end{itemize}
+
+\subsection{Conclusion}
+Network depth, architectural components (residual connections), and loss function choice interact in complex ways. For tabular data, shallow networks can outperform deep ones with matched parameters. Residual connections are crucial for training deep networks on image data. Appropriate loss function selection fundamentally impacts both convergence and generalization—using task-appropriate losses (BCE for binary classification) is critical.
+
+\newpage
+
+\section{Assignment 2: Attention Mechanisms and Transformers}
+
+\subsection{Objective}
+This assignment explored attention mechanisms from first principles, implementing self-attention from scratch and then applying Transformer-based models to a conversational task.
+
+\subsection{Part A: Self-Attention From Scratch}
+Implemented minimal self-attention for sentence: \textit{``Darth Vader is the villain''}
+
+\textbf{Implementation Steps}:
+\begin{enumerate}[noitemsep]
+    \item Tokenize into 5 tokens: [Darth, Vader, is, the, villain]
+    \item Create 8-dimensional embeddings for each word
+    \item Define Query/Key/Value projections: $W_Q$ (8→4), $W_K$ (8→4), $W_V$ (8→6)
+    \item Compute attention scores: $Q \cdot K^T$
+    \item Scale by $\sqrt{d_k} = 2$ and apply softmax
+    \item Calculate context vectors: Attention weights × V
+\end{enumerate}
+
+\textbf{Key Results}:
+\begin{itemize}[noitemsep]
+    \item ``Darth'' attends 98.18\% to ``villain'' (strongest attention: 22.936)
+    \item Attention weights form proper probability distribution (sum=1.0)
+    \item Visualization shows semantic relationships captured
+    \item No training required—demonstrates mechanism with fixed weights
+\end{itemize}
+
+\subsection{Part B: Transformer-Based Movie Chatbot}
+Built QA system using pretrained T5-small Transformer:
+\begin{itemize}[noitemsep]
+    \item \textbf{Model}: T5-small (60M parameters, encoder-decoder)
+    \item \textbf{Dataset}: 100 movie Q\&A pairs (10 movies: Star Wars, LOTR, Harry Potter, Matrix, etc.)
+    \item \textbf{Training}: 3 epochs (minimal, not converged)—loss: 4.89 → 2.63
+\end{itemize}
+
+\textbf{Test Results} (9 questions, 0\% correct):
+\begin{verbatim}
+Q: "Who is the villain in Star Wars?"
+A: "Star Wars" (Expected: Darth Vader) ✗
+\end{verbatim}
+
+\textbf{Failure Analysis}:
+\begin{itemize}[noitemsep]
+    \item \textbf{Pattern collapse}: Returns movie title instead of character
+    \item \textbf{Out-of-domain failure}: Questions not in training data fail
+    \item \textbf{Paraphrasing sensitivity}: "villain" vs "bad guy" both fail
+    \item \textbf{Hallucination}: "What is Darth Vader's pet?" → "a pet" (confidently wrong)
+\end{itemize}
+
+\textbf{Attention Benefits in Long Contexts}:
+\begin{itemize}[noitemsep]
+    \item Direct attention to any position (no distance penalty)
+    \item Parallel processing vs sequential RNNs
+    \item Formula: $\text{Attention}(Q,K,V) = \text{softmax}(QK^T/\sqrt{d_k}) \times V$
+    \item Filters irrelevant words in long questions
+\end{itemize}
+
+\textbf{Limitations}:
+\begin{itemize}[noitemsep]
+    \item \textbf{Dataset}: 100 examples too small (production uses millions)
+    \item \textbf{Model}: 60M params vs 11B for T5-XXL; only 3 epochs training
+    \item \textbf{Needed}: More data, full convergence, larger model, better prompting
+\end{itemize}
+
+\subsection{Conclusion}
+Attention mechanisms replace recurrence by allowing direct connections between all tokens, enabling parallel processing and better long-range dependency capture. Transformers excel at these tasks but still face challenges with hallucination, require large datasets for fine-tuning, and need careful prompt engineering. The 100-example dataset was insufficient—production systems require orders of magnitude more data.
+
+\newpage
+
+\section{Assignment 3: Modern Neural Network Models}
+
+\subsection{Objective}
+Built hybrid CNN architectures using modern building blocks, benchmarked object detection models (YOLO vs RT-DETR), exploring how architectural components affect performance.
+
+\subsection{Part A: Hybrid CNN Architecture}
+\textbf{Dataset}: CIFAR-10 (image classification)
+
+Implemented 5 models with custom modules:
+\begin{enumerate}[noitemsep]
+    \item \textbf{Plain CNN Baseline}: Standard convolutional layers
+    \item \textbf{ResNet-like}: Residual blocks with skip connections
+    \item \textbf{Inception-like}: Multi-scale feature extraction (parallel 1×1, 3×3, 5×5 convs + pooling)
+    \item \textbf{SqueezeNet-like}: Fire modules (squeeze with 1×1 → expand with 1×1 and 3×3)
+    \item \textbf{Super-Network}: Hybrid combining all three modules
+\end{enumerate}
+
+\textbf{Model Components}:
+\begin{itemize}[noitemsep]
+    \item \textbf{ResidualBlock}: Conv-BN-ReLU → Conv-BN + skip connection
+    \item \textbf{InceptionBlock}: Parallel convolutions for multi-scale features
+    \item \textbf{FireModule}: Parameter-efficient squeeze-expand pattern
+\end{itemize}
+
+\textbf{Key Findings}:
+\begin{itemize}[noitemsep]
+    \item Super-Network achieved best accuracy by combining complementary features
+    \item Fire modules most parameter-efficient
+    \item Residual connections critical for training stability
+    \item Inception blocks captured multi-scale features effectively
+    \item Architectural diversity improves overall performance
+\end{itemize}
+
+\subsection{Part B: Object Detection -- YOLO vs RT-DETR}
+\textbf{Dataset}: MS COCO subset
+
+Compared detection models:
+\begin{itemize}[noitemsep]
+    \item \textbf{YOLO}: YOLOv8n (anchor-based, single-stage detector)
+    \item \textbf{RT-DETR}: RT-DETR-L (transformer-based, end-to-end)
+\end{itemize}
+
+\textbf{Failure Mode Analysis}:
+\begin{itemize}[noitemsep]
+    \item \textbf{YOLO failures}: Small objects ($<32×32$ pixels), heavy occlusion, crowded scenes
+    \item \textbf{RT-DETR failures}: Fast-moving objects (motion blur), extreme aspect ratios, very low resolution
+\end{itemize}
+
+\textbf{Key Findings}:
+\begin{itemize}[noitemsep]
+    \item RT-DETR superior for small objects and complex scenes
+    \item YOLO faster inference (real-time capable)
+    \item Transformer architecture better at global context understanding
+    \item YOLO better for embedded/edge deployment (lower compute)
+    \item Trade-off between accuracy and speed
+\end{itemize}
+
+\subsection{Conclusion}
+Modern architectures benefit from combining multiple design patterns (residual, inception, fire modules). Object detection shows fundamental trade-offs between accuracy and speed—transformer-based models (RT-DETR) achieve higher accuracy at computational cost, while YOLO variants remain optimal for real-time and edge deployment scenarios.
+
+\newpage
+
+\section{Assignment 4: Image Embeddings and Mixture of Experts}
+
+\subsection{Objective}
+Learned image embeddings from scratch using autoencoders and contrastive learning, compared with pretrained foundation models, and implemented a trainable Mixture of Experts system.
+
+\subsection{Part A: Learning Embeddings from Scratch (Fashion-MNIST)}
+
+\subsubsection{A1: Autoencoder-Based Embeddings}
+\begin{itemize}[noitemsep]
+    \item \textbf{Architecture}: Encoder (784 $\rightarrow$ 128 $\rightarrow$ 32) $\rightarrow$ Decoder (32 $\rightarrow$ 128 $\rightarrow$ 784)
+    \item \textbf{Latent dimension}: 32
+    \item \textbf{Loss}: MSE reconstruction loss
+\end{itemize}
+
+\textbf{Results}: Good reconstruction quality for common patterns; struggled with fine details. Embedding visualization (t-SNE) showed distinct class clusters with similar clothing items grouped together in latent space.
+
+\subsubsection{A2: Contrastive Learning}
+\begin{itemize}[noitemsep]
+    \item \textbf{Approach}: SimCLR-inspired framework
+    \item \textbf{Positive pairs}: Same class with augmentations
+    \item \textbf{Negative pairs}: Different classes
+    \item \textbf{Loss}: Contrastive loss (NT-Xent)
+\end{itemize}
+
+\textbf{Results}: More discriminative embeddings than autoencoder; tighter class clusters; better separation between dissimilar items.
+
+\subsection{Part B: Foundation Model Embeddings (CLIP)}
+Used pretrained CLIP model for zero-shot embedding extraction on Fashion-MNIST.
+
+\textbf{Key Findings}:
+\begin{itemize}[noitemsep]
+    \item CLIP embeddings showed superior clustering and separation
+    \item Zero-shot capability without task-specific training
+    \item Semantic understanding beyond pixel-level features
+    \item Foundation models provided richer representations, but task-specific training can be competitive for specialized domains
+\end{itemize}
+
+\subsection{Part C: Mixture of Experts with Trainable Router}
+Implemented MoE using 4 experts from Assignment 3:
+\begin{itemize}[noitemsep]
+    \item \textbf{Expert A}: ResNet-like (78\% accuracy)
+    \item \textbf{Expert B}: Inception-like (76\% accuracy)
+    \item \textbf{Expert C}: SqueezeNet-like (74\% accuracy)
+    \item \textbf{Expert D}: Super-Network (80\% accuracy)
+\end{itemize}
+
+\textbf{MoE Performance}:
+\begin{itemize}[noitemsep]
+    \item \textbf{Ensemble accuracy}: 82.5\%
+    \item \textbf{Improvement}: +2.5\% over best single expert
+    \item \textbf{Router behavior}: Learned to select Super-Network for 60\% of images, distributed remaining across specialists
+\end{itemize}
+
+\textbf{Key Findings}: MoE outperformed individual experts; router learned meaningful specialization patterns; diversity in expert architectures improved ensemble performance.
+
+\subsection{Conclusion}
+Multiple approaches exist for learning embeddings, each with trade-offs. Foundation models provide strong baselines, but task-specific methods remain valuable. Mixture of Experts effectively combines diverse models for improved performance.
+
+\newpage
+
+\section{Assignment 5: Explainable AI (XAI)}
+
+\subsection{Objective}
+Applied multiple XAI techniques to understand and interpret neural network predictions, using both model-agnostic and model-specific methods.
+
+\subsection{Dataset \& Model}
+\begin{itemize}[noitemsep]
+    \item \textbf{Dataset}: Fashion-MNIST (28$\times$28 grayscale clothing images)
+    \item \textbf{Model}: Small CNN classifier (4 conv layers + 2 FC layers)
+    \item \textbf{Accuracy}: $\sim$91\% on test set
+\end{itemize}
+
+\subsection{Part A: Occlusion Sensitivity (From Scratch)}
+Implemented occlusion-based saliency mapping by systematically occluding $4\times4$ patches and measuring confidence drop.
+
+\textbf{Results}:
+\begin{itemize}[noitemsep]
+    \item \textbf{Correct predictions}: Heatmaps highlighted discriminative features (e.g., shoe soles, shirt collars)
+    \item \textbf{Incorrect predictions}: Model focused on wrong regions or background artifacts
+    \item \textbf{Insights}: Simple but effective method, computationally expensive ($N^2$ forward passes)
+\end{itemize}
+
+\subsection{Part B: Grad-CAM (Model-Specific)}
+Applied Gradient-weighted Class Activation Mapping using the last convolutional layer.
+
+\textbf{Results}: More precise localization than occlusion; highlighted semantic parts; misclassifications showed attention to ambiguous regions; computationally efficient (single forward + backward pass).
+
+\subsection{Part C: LIME (Model-Agnostic Local Explanation)}
+Used LIME for superpixel-based explanations by perturbing images and fitting a linear surrogate model.
+
+\textbf{Results}: Identified key superpixels for each prediction; more interpretable than gradient-based methods for non-experts; less precise than Grad-CAM, requires many perturbations.
+
+\subsection{Part D: SHAP (Model-Agnostic Global Explanation)}
+
+\textbf{Tabular Task (Titanic Dataset)}: Computed SHAP values for survival prediction; key features: Sex, Passenger Class, Age, Fare; revealed model decision-making patterns.
+
+\textbf{Image Task (Fashion-MNIST)}: Computed pixel-wise SHAP values; aggregated explanations across test set; identified globally important regions per class.
+
+\textbf{Results}: SHAP provided consistent, theoretically grounded explanations; more computationally expensive; revealed both positive and negative feature contributions.
+
+\subsection{Comparison of XAI Methods}
+
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+Method & Type & Precision & Speed & Interpretability \\
+\midrule
+Occlusion & Agnostic & Medium & Slow & High \\
+Grad-CAM & Specific & High & Fast & High \\
+LIME & Agnostic & Medium & Medium & Very High \\
+SHAP & Agnostic & High & Slow & Very High \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Key Findings}
+\begin{enumerate}[noitemsep]
+    \item \textbf{Model-specific methods (Grad-CAM)} more precise but limited to differentiable models
+    \item \textbf{Model-agnostic methods (LIME, SHAP)} more flexible but computationally expensive
+    \item \textbf{Multiple perspectives}: Different methods reveal different aspects of model behavior
+    \item \textbf{Debugging value}: XAI revealed model reliance on spurious features in misclassifications
+    \item \textbf{Trust \& validation}: Explanations help validate that models learn correct patterns
+\end{enumerate}
+
+\subsection{Conclusion}
+Explainable AI techniques are essential for understanding, debugging, and validating neural networks. No single method is optimal; combining multiple approaches provides comprehensive insights. XAI is crucial for deploying AI in high-stakes domains requiring transparency and accountability.
+
+\newpage
+
+\section{Assignment 9: Retrieval-Augmented Generation (RAG) Systems}
+
+\subsection{Objective}
+Build an end-to-end RAG chatbot to assist students with questions about IKT courses at UiA, implementing a complete pipeline: web scraping, embedding generation, vector storage, retrieval, and LLM-based question answering.
+
+\subsection{Implementation}
+
+\subsubsection{Part 1: Web Scraping (Task.ipynb)}
+\textbf{Tool}: BeautifulSoup for recursive web crawling
+
+\textbf{Process}:
+\begin{itemize}[noitemsep]
+    \item Crawled UiA course catalog (uia.no/studier/emner/2026/var/)
+    \item Extracted all IKT course links matching "var/ikt" pattern
+    \item Scraped descriptions from individual course pages
+    \item \textbf{Result}: Successfully scraped 22 courses (IKT103--IKT727)
+\end{itemize}
+
+\textbf{Data Structure}: JSON with course\_code, URL, and full text (learning outcomes, content, exam info)
+
+\subsubsection{Part 2: RAG System (llama.ipynb)}
+\textbf{Architecture Components}:
+\begin{itemize}[noitemsep]
+    \item \textbf{LLM}: Ollama Llama3 (local, temperature=0.7, 4096 token context)
+    \item \textbf{Embedding}: HuggingFace BAAI/bge-base-en-v1.5
+    \item \textbf{Vector DB}: ChromaDB (local HTTP client)
+    \item \textbf{Framework}: LlamaIndex for indexing and retrieval
+    \item \textbf{Chunking}: 512 tokens with 50-token overlap
+    \item \textbf{Retrieval}: Top-k=3 similarity search
+\end{itemize}
+
+\textbf{Pipeline}:
+\begin{enumerate}[noitemsep]
+    \item User Query → Vector Embedding
+    \item Similarity Search (k=3 relevant chunks)
+    \item LLM Generation with Retrieved Context
+    \item Response with Source Attribution
+\end{enumerate}
+
+\subsection{Results}
+
+\textbf{Test Query}: "What is the main objective of IKT 523?"
+
+\textbf{Response}: "IKT 523 provides students with understanding of IoT architectures, security and privacy issues, data-centric IoT protocols, link layer IoT protocols, and Machine-Type Communication (MTC) concepts."
+
+\textbf{Success}: ✓ Correctly retrieved and synthesized information from IKT 523 course data
+
+\subsection{Parameter Experimentation}
+
+\textbf{Top-k Retrieval} ($k \in \{1, 3, 7\}$):
+\begin{itemize}[noitemsep]
+    \item $k=1$: Fast but missed context from related sections
+    \item $k=3$: Best balance between precision and completeness
+    \item $k=7$: More comprehensive but occasionally introduced noise
+\end{itemize}
+
+\textbf{Chunking Strategies}:
+\begin{itemize}[noitemsep]
+    \item Whole documents: Preserved structure but exceeded context limits
+    \item Section-based: Good semantic coherence but variable lengths
+    \item Fixed chunks (512/50): Consistent performance, optimal for retrieval
+\end{itemize}
+
+\subsection{Key Findings}
+\begin{itemize}[noitemsep]
+    \item RAG effectively grounds LLM responses in factual course information
+    \item Chunking strategy critically impacts retrieval quality
+    \item Top-k parameter trades off precision (low k) vs recall (high k)
+    \item Local LLMs enable privacy-preserving deployment
+    \item Fixed-size chunking with overlap (512/50) worked best
+    \item System bottleneck: LLM inference time ($\sim$5-10s per query)
+\end{itemize}
+
+\subsection{Challenges}
+\begin{itemize}[noitemsep]
+    \item \textbf{Multilingual content}: Norwegian/English mix in course descriptions
+    \item \textbf{Structured extraction}: Difficulty parsing credits, prerequisites from free text
+    \item \textbf{Context windows}: Long descriptions required chunking, potentially splitting info
+    \item \textbf{Static snapshot}: No automatic updates when course info changes
+\end{itemize}
+
+\subsection{Conclusion}
+RAG systems effectively combine retrieval with generation to ground LLM responses in factual knowledge. The modular pipeline (scraping → embedding → vector storage → retrieval → generation) enables iterative improvements at each stage. Fixed-size chunking with overlap (512/50 tokens) and k=3 retrieval provided optimal balance. Local LLM deployment ensures privacy while maintaining functionality. Future improvements should focus on hybrid retrieval methods, metadata filtering, and handling dynamic content updates.
+
+\newpage
+
+\section{Overall Learning Outcomes}
+
+Across these six assignments (1--5 \& 9), we explored:
+\begin{enumerate}[noitemsep]
+    \item \textbf{Architectural foundations} -- depth, residual connections, loss functions
+    \item \textbf{Attention mechanisms} -- self-attention, Transformers
+    \item \textbf{Modern architectures} -- Inception, Fire modules, hybrid designs
+    \item \textbf{Representation learning} -- embeddings, foundation models, MoE
+    \item \textbf{Interpretability} -- multiple XAI techniques
+    \item \textbf{Applied AI systems} -- RAG pipelines, retrieval, and LLM integration
+\end{enumerate}
+
+These assignments provided hands-on experience with core deep learning concepts, from low-level implementation details to high-level architectural design, model interpretation, and real-world system deployment.
+
+\end{document}
